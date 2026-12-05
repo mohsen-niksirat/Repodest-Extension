@@ -29,9 +29,13 @@ A Chrome extension (Manifest V3) that adds a sidebar to GitHub repository and **
 | ⚔️ **Compare (Battle mode)** *(v1.5)* | Pit the repo against any other public repo — 11 metrics side by side with per-metric winners and an overall verdict |
 | 🕘 **Recent repos** *(v1.5)* | One-click chips for the last repos you analyzed, with their health scores — stored locally, clearable |
 | 📋 **Copy health report** *(v1.5)* | One click copies a shareable Markdown health report: score, 10-check table, facts, language breakdown |
+| 🗺️ **Architecture Diagram** *(v1.6–v2.0)* | Heuristic layered graph, client-side import tracing (JS/TS/Py/Go) with SVG dependency edges, Mermaid/JSON/SVG export |
+| 🎨 **Mission Control UI** *(v1.8)* | GitHub-native `dark` / `dark_dimmed` / `light` themes, resizable drawer (`380px–680px`), skeletons, WCAG 2.2 focus/contrast |
+| ⌨️ **Command Palette & Smart Context** *(v1.9)* | `Ctrl+K` quick actions, branch/subfolder detection, Auto-fit budget packing, heaviest-files inspector, custom prompt templates |
+| 🛡️ **Security Hygiene & SPDX** *(v2.0)* | 11-point path hygiene scan (`.env`, keys, `SECURITY.md`), clickable SPDX license breakdown, Multi-Repo Context Cart, optional LLM tab auto-fill |
 | 🌐 **Bilingual** | English & فارسی (RTL) — follows your browser language |
-| 🌗 **Theme-aware** | Matches GitHub's light/dark mode automatically |
-| ♿ **Accessible** *(v1.1)* | ARIA tabs with arrow-key navigation, dialog semantics, focus management |
+| 🌗 **Theme-aware** | Matches GitHub's light, dark, and dark-dimmed modes automatically |
+| ♿ **Accessible** *(v1.1–v1.8)* | ARIA tabs with arrow-key navigation, dialog semantics, focus-visible rings, `prefers-reduced-motion` |
 
 ## 🚀 Install (developer mode)
 
@@ -88,11 +92,13 @@ Repodest-Extension/
 │   ├── api.js                 # GitHub API layer, ETag revalidation, chrome.storage cache, optional PAT
 │   └── digest.js              # digest engine: presets, 5 formats, signatures, context packing
 ├── content/
+│   ├── boot.js                # ~1.5 KB lazy boot loader on github.com/*
 │   ├── sidebar.css.js         # Shadow-DOM styles (theme-aware, RTL)
-│   └── content.js             # repo/PR page detection (Turbo-soft-nav aware) + sidebar UI
-├── background/service-worker.js  # toolbar click / Alt+R → toggle sidebar · OSV.dev bridge
-├── options/                   # settings page (PAT, language, theme, cache)
-├── tests/                     # 153-test suite + local E2E harness
+│   └── content.js             # repo/PR page detection (Navigation/Turbo aware) + sidebar UI
+├── sidepanel/                 # native Chrome Side Panel & Firefox Sidebar companion
+├── background/service-worker.js  # toolbar toggle · lazy inject · OSV.dev & LLM autofill bridge
+├── options/                   # settings page (PAT, language, theme, LLM autofill, cache)
+├── tests/                     # 198-test suite + local E2E harness
 ├── tools/build.mjs            # zero-dep packer: store zip + Firefox variant
 └── .github/workflows/         # CI (tests on every push) + Release (zips on tag)
 ```
@@ -105,7 +111,7 @@ Repodest-Extension/
 ## 🧪 Tests
 
 ```bash
-node tests/run-tests.js          # 153 assertions: health, digest × 5 formats, PR risk, smells, parsers, OSV client, cache, compare, report, i18n
+node tests/run-tests.js          # 198 assertions: health, digest × 5 formats, PR risk, smells, parsers, OSV client, cache, compare, diagram/imports, hygiene, manifest/boot, i18n
 node tests/harness-server.js     # E2E harness → /{owner}/{repo}?lang=fa&theme=light · /search?type=repositories&pat=1
 ```
 
@@ -116,7 +122,7 @@ CI runs the suite on every push; tagging `v1.2.3` publishes **store-ready Chrome
 - No analytics, no telemetry, no accounts
 - API calls go to `api.github.com`, `raw.githubusercontent.com` and `api.osv.dev` (anonymous vulnerability scan) only
 - Your token and cached data stay in `chrome.storage.local`
-- Links: [Web version](https://mohsen-niksirat.github.io/repodest/) · [Telegram](https://t.me/mohsenniksirat) · [GitHub](https://github.com/mohsen-niksirat)
+- Links: [Web version](https://mohsen-niksirat.github.io/Repodest/) · [Telegram](https://t.me/mohsenniksirat) · [GitHub](https://github.com/mohsen-niksirat)
 
 ## 📄 License
 

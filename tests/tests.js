@@ -685,6 +685,171 @@ var T_SEQ = Promise.all(T_PENDING).then(function () {
   T_OK(RepodestCore.extractMermaidBlock('```mermaid\nflowchart TD\nA-->B\n```') === 'flowchart TD\nA-->B', 'extractMermaidBlock extracts fenced mermaid');
 })();
 
+/* ========== v1.8: directory validation, themed SVG, links & i18n parity ========== */
+(function () {
+  console.log('v1.8 fixes & i18n parity');
+  var dirGraph = {
+    nodes: {
+      D_OK: { id: 'D_OK', label: 'src/core', path: 'src/core', isDir: true, isOverflow: false },
+      D_BAD: { id: 'D_BAD', label: 'missing', path: 'missing/dir', isDir: true, isOverflow: false }
+    },
+    groups: [{ id: 'g1', title: 'Core', nodes: ['D_OK', 'D_BAD'] }],
+    edges: [],
+    stats: { nodes: 2, edges: 0, layers: 1 }
+  };
+  var dVal = RepodestCore.validateArchGraph(dirGraph, ['src/core/engine.js']);
+  T_OK(dVal.droppedNodes === 1 && !!dVal.graph.nodes.D_OK && !dVal.graph.nodes.D_BAD, 'validateArchGraph preserves valid dirs via O(1) prefix set');
+
+  var built = RepodestCore.buildArchDiagram(['src/index.js'], { full_name: 'acme/app', default_branch: 'main' });
+  var svgLight = RepodestCore.graphToSvg(built.graph, { theme: 'light' });
+  var svgDim = RepodestCore.graphToSvg(built.graph, { theme: 'dark-dimmed' });
+  T_OK(svgLight.indexOf('#F8FAFC') !== -1 && svgLight.indexOf('#0F172A') !== -1, 'graphToSvg supports light theme');
+  T_OK(svgDim.indexOf('#1C2128') !== -1 && svgDim.indexOf('#ADBAC7') !== -1, 'graphToSvg supports dark-dimmed theme');
+
+  var md = RepodestCore.healthReportMarkdown(T_META, null, {});
+  T_OK(md.indexOf('https://mohsen-niksirat.github.io/Repodest/') !== -1, 'healthReportMarkdown uses canonical /Repodest/ URL');
+
+  var v18Keys = [
+    'tabDiagram', 'diagMeta', 'diagSvgView', 'diagListView', 'diagCopyMmd',
+    'diagCopyJson', 'diagCopyPrompt', 'diagOpenWeb', 'diagViewMmd',
+    'diagCopiedMmd', 'diagCopiedJson', 'diagCopiedPrompt', 'diagFilesCount',
+    'filterAll', 'filterCode', 'filterNoTests', 'filterSelected',
+    'drawerWide', 'drawerCompact', 'showToken', 'hideToken'
+  ];
+  T_OK(v18Keys.every(function (k) { return typeof RPI18N.en[k] === 'string' && RPI18N.en[k].length > 0; }), 'all 21 v1.8 keys exist in EN');
+  T_OK(v18Keys.every(function (k) { return typeof RPI18N.fa[k] === 'string' && RPI18N.fa[k].length > 0; }), 'all 21 v1.8 keys exist in FA');
+})();
+
+/* ========== v1.9: cache index, unified repo/score, ref fallback, auto-fit & token table ========== */
+(function () {
+  console.log('v1.9 digest helpers & i18n');
+  var subFiles = RPDigest.selectBySubpath({
+    tree: [
+      { path: 'README.md', type: 'blob', size: 100 },
+      { path: 'packages/api/index.ts', type: 'blob', size: 500 },
+      { path: 'packages/api/routes.ts', type: 'blob', size: 1200 },
+      { path: 'packages/api/logo.png', type: 'blob', size: 5000 },
+      { path: 'packages/web/app.tsx', type: 'blob', size: 400 }
+    ]
+  }, 'packages/api');
+  T_OK(subFiles.length === 2 && subFiles.indexOf('packages/api/index.ts') !== -1 && subFiles.indexOf('packages/web/app.tsx') === -1, 'selectBySubpath scopes to folder and skips binary');
+
+  var top = RPDigest.topTokenFiles({ tree: T_TREE }, new Set(['src/index.js', 'src/bigfile.js', 'src/util.js']), 'gpt5', 2);
+  T_OK(top.length === 2 && top[0].path === 'src/bigfile.js' && top[0].tokens > top[1].tokens && top[0].pct >= 0, 'topTokenFiles sorts descending by tokens');
+
+  var fitTree = {
+    tree: [
+      { path: 'README.md', type: 'blob', size: 400 },
+      { path: 'package.json', type: 'blob', size: 300 },
+      { path: 'src/index.js', type: 'blob', size: 1000 },
+      { path: 'src/huge.js', type: 'blob', size: 180000 },
+      { path: 'node_modules/x/a.js', type: 'blob', size: 200 }
+    ]
+  };
+  var fit = RPDigest.autoFitSelection(fitTree, 'llama', { targetRatio: 0.5 });
+  T_OK(fit.indexOf('README.md') !== -1 && fit.indexOf('src/index.js') !== -1 && fit.indexOf('src/huge.js') === -1 && fit.indexOf('node_modules/x/a.js') === -1, 'autoFitSelection prioritizes manifests/core and respects llama budget');
+
+  var v19Keys = [
+    'autoFit', 'autoFitDone', 'digestFolder', 'folderSelected',
+    'heavyFiles', 'excludeFile', 'tplTitle', 'tplSave', 'tplNamePrompt',
+    'tplSaved', 'tplDeleted', 'tplEmpty', 'cmdkTitle', 'cmdkPlaceholder',
+    'cmdkEmpty', 'cmdkShortcut', 'prSendTo'
+  ];
+  T_OK(v19Keys.every(function (k) { return typeof RPI18N.en[k] === 'string' && RPI18N.en[k].length > 0; }), 'all 17 v1.9 keys exist in EN');
+  T_OK(v19Keys.every(function (k) { return typeof RPI18N.fa[k] === 'string' && RPI18N.fa[k].length > 0; }), 'all 17 v1.9 keys exist in FA');
+})();
+
+T_SEQ = T_SEQ.then(function () {
+  console.log('v1.9 cache index, unified score & ref fallback');
+  return RPApi.clearCache().then(function () {
+    return RPApi.cacheSet('idx_a', { x: 1 });
+  }).then(function () {
+    return RPApi.cacheSize();
+  }).then(function (sz) {
+    T_OK(sz.entries === 1 && sz.bytes > 0, 'cacheSize tracks entries via rp_cache_index');
+    return RPApi.cacheSet('repo:cached-org/cached-repo', {
+      meta: { full_name: 'cached-org/cached-repo', default_branch: 'main' },
+      branch: 'main',
+      tree: { tree: [{ path: 'README.md', type: 'blob', size: 20 }], truncated: false }
+    });
+  }).then(function () {
+    var calls = 0;
+    var origFetch = globalThis.fetch;
+    globalThis.fetch = function () { calls++; return Promise.reject(new Error('should not fetch')); };
+    return RPApi.fetchScore('cached-org', 'cached-repo').then(function (d) {
+      globalThis.fetch = origFetch;
+      T_OK(d && d._cached === true && d.branch === 'main' && calls === 0, 'fetchScore reuses fresh repo: cache with 0 API calls');
+    }, function (e) {
+      globalThis.fetch = origFetch;
+      throw e;
+    });
+  }).then(function () {
+    var origFetch = globalThis.fetch;
+    globalThis.fetch = function (url) {
+      var u = String(url);
+      if (u.indexOf('/languages') !== -1) return Promise.resolve({ ok: true, status: 200, headers: { get: function () { return null; } }, json: function () { return Promise.resolve({ JavaScript: 100 }); } });
+      if (u.indexOf('/git/trees/missing-ref') !== -1) return Promise.resolve({ ok: false, status: 404, headers: { get: function () { return null; } }, json: function () { return Promise.resolve({}); } });
+      if (u.indexOf('/git/trees/main') !== -1) return Promise.resolve({ ok: true, status: 200, headers: { get: function () { return null; } }, json: function () { return Promise.resolve({ tree: [{ path: 'a.js', type: 'blob', size: 10 }], truncated: false }); } });
+      return Promise.resolve({ ok: true, status: 200, headers: { get: function () { return null; } }, json: function () { return Promise.resolve({ full_name: 'ref-org/ref-repo', default_branch: 'main' }); } });
+    };
+    return RPApi.fetchRepo('ref-org', 'ref-repo', { ref: 'missing-ref', force: true }).then(function (d) {
+      globalThis.fetch = origFetch;
+      T_OK(d && d.branch === 'main' && d.tree && d.tree.tree.length === 1, 'fetchRepo falls back to default_branch when ref tree fails');
+    }, function (e) {
+      globalThis.fetch = origFetch;
+      throw e;
+    });
+  });
+});
+
+/* ========== v2.0: security hygiene, import tracing, SVG edges & i18n ========== */
+(function () {
+  console.log('v2.0 security hygiene, import tracing & SVG edges');
+  var badHy = RepodestCore.securityHygieneScan(['.env', 'certs/server.pem', '.env.example', 'src/index.js']);
+  T_OK(badHy.dangerCount === 2 && badHy.score < 80, 'securityHygieneScan flags .env and .pem while ignoring .env.example');
+  var goodHy = RepodestCore.securityHygieneScan(['SECURITY.md', '.gitignore', '.github/dependabot.yml', 'src/app.js']);
+  T_OK(goodHy.dangerCount === 0 && goodHy.safeCount === 4 && goodHy.score === 100, 'securityHygieneScan scores 100 for full best practices');
+
+  var jsSpecs = RepodestCore.extractImportSpecs("import a from './util';\nconst b = require('../lib/core');\nexport * from './types';", 'js');
+  T_OK(jsSpecs.indexOf('./util') !== -1 && jsSpecs.indexOf('../lib/core') !== -1 && jsSpecs.indexOf('./types') !== -1, 'extractImportSpecs parses JS ESM + CJS');
+  var pySpecs = RepodestCore.extractImportSpecs("from .models import User\nimport utils.helpers\n", 'py');
+  T_OK(pySpecs.indexOf('.models') !== -1 && pySpecs.indexOf('utils.helpers') !== -1, 'extractImportSpecs parses Python imports');
+  var goSpecs = RepodestCore.extractImportSpecs('import (\n\t"fmt"\n\t"github.com/acme/app/pkg/auth"\n)', 'go');
+  T_OK(goSpecs.indexOf('github.com/acme/app/pkg/auth') !== -1, 'extractImportSpecs parses Go import blocks');
+
+  var edges = RepodestCore.resolveImportEdges([
+    { path: 'src/index.ts', content: "import { run } from './core/engine';\nimport './core/engine';" },
+    { path: 'pkg/main.py', content: 'from utils.helper import ok' }
+  ], ['src/index.ts', 'src/core/engine.ts', 'pkg/main.py', 'utils/helper.py']);
+  T_OK(edges.length === 2 && edges[0].to === 'src/core/engine.ts' && edges[1].to === 'utils/helper.py', 'resolveImportEdges resolves TS & Python modules and deduplicates');
+
+  var edgeGraph = RepodestCore.buildArchDiagram(['src/components/App.tsx', 'src/core/engine.ts'], { full_name: 'acme/app', default_branch: 'main' }, {
+    importEdges: [{ from: 'src/components/App.tsx', to: 'src/core/engine.ts', label: 'imports' }]
+  });
+  var edgeSvg = RepodestCore.graphToSvg(edgeGraph.graph, { theme: 'dark' });
+  T_OK(edgeSvg.indexOf('<marker id="rp-arr"') !== -1 && edgeSvg.indexOf('<path d="M ') !== -1, 'graphToSvg renders dependency edges and arrow marker');
+
+  var v20Keys = [
+    'hygieneTitle', 'hygieneClean', 'licPerms', 'licConds', 'licLims',
+    'diagTrace', 'diagTracing', 'diagTraced', 'diagDownloadSvg',
+    'cartTitle', 'cartPin', 'cartPinned', 'cartClear', 'cartGenerate',
+    'cartReady', 'llmAutofillSent'
+  ];
+  T_OK(v20Keys.every(function (k) { return typeof RPI18N.en[k] === 'string' && RPI18N.en[k].length > 0; }), 'all 16 v2.0 keys exist in EN');
+  T_OK(v20Keys.every(function (k) { return typeof RPI18N.fa[k] === 'string' && RPI18N.fa[k].length > 0; }), 'all 16 v2.0 keys exist in FA');
+})();
+
+/* ========== v2.1: manifest, lazy boot & side panel ========== */
+(function () {
+  console.log('v2.1 manifest, boot loader & side panel');
+  var m = globalThis.__MANIFEST;
+  T_OK(m && m.version === '2.1.0', 'manifest version is 2.1.0');
+  T_OK(m && Array.isArray(m.content_scripts) && m.content_scripts[0].js.length === 1 && m.content_scripts[0].js[0] === 'content/boot.js', 'content_scripts uses tiny boot.js');
+  T_OK(m && m.side_panel && m.side_panel.default_path === 'sidepanel/sidepanel.html' && m.permissions.indexOf('sidePanel') !== -1, 'Chrome side_panel configured');
+  T_OK(m && Array.isArray(m.optional_host_permissions) && m.optional_host_permissions.length === 3, 'optional_host_permissions configured for 3 LLMs');
+  T_OK(globalThis.__HAS_BOOT === true && globalThis.__HAS_SIDEPANEL === true, 'boot.js and sidepanel files exist');
+})();
+
 globalThis.__RP_RESULTS_PROMISE = T_SEQ.then(function () {
   return { passed: T_PASSED, failed: T_FAILED };
 });

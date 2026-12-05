@@ -100,6 +100,13 @@ fs.writeFileSync(chromeZip, writeZip(files));
 
 /* ---------- Firefox zip (AMO) ---------- */
 const ffManifest = JSON.parse(JSON.stringify(manifest));
+ffManifest.permissions = (ffManifest.permissions || []).filter((p) => p !== 'sidePanel');
+delete ffManifest.side_panel;
+ffManifest.sidebar_action = {
+  default_panel: 'sidepanel/sidepanel.html',
+  default_title: 'Repodest for GitHub',
+  default_icon: 'icons/icon-48.png'
+};
 delete ffManifest.background;
 ffManifest.background = { scripts: ['background/service-worker.js'] };
 delete ffManifest.options_page;

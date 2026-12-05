@@ -14,7 +14,7 @@ const path = require('path');
 const EXT = path.join(__dirname, '..');
 
 const HARNESS = (qs) => `<!DOCTYPE html>
-<html lang="${qs.lang === 'fa' ? 'fa' : 'en'}" data-color-mode="${qs.theme === 'light' ? 'light' : 'dark'}" data-darktheme="dark">
+<html lang="${qs.lang === 'fa' ? 'fa' : 'en'}" data-color-mode="${qs.theme === 'light' ? 'light' : 'dark'}" data-dark-theme="${qs.theme === 'dimmed' ? 'dark_dimmed' : 'dark'}">
 <head>
 <meta charset="UTF-8">
 <title>${qs.owner || 'owner'}/${qs.repo || 'repo'}: harness</title>
@@ -45,7 +45,7 @@ ${qs.lang === 'fa' ? '<script>Object.defineProperty(navigator,\'language\',{get:
 </html>`;
 
 const SEARCH_PAGE = `<!DOCTYPE html>
-<html lang="en" data-color-mode="dark" data-darktheme="dark">
+<html lang="en" data-color-mode="dark" data-dark-theme="dark">
 <head>
 <meta charset="UTF-8">
 <title>search · repositories</title>
@@ -85,7 +85,7 @@ const server = http.createServer(function (req, res) {
     res.end(SEARCH_PAGE);
     return;
   }
-  if (url === '/' || /^\/[^/]+\/[^/]+(?:\/pull\/\d+)?$/.test(url) === true) {
+  if (url === '/' || /^\/[^/]+\/[^/]+(?:\/pull\/\d+|\/(?:tree|blob)\/.+)?$/.test(url) === true) {
     if (url.includes('.') === false) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(HARNESS(qs));

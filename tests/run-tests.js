@@ -19,7 +19,10 @@ const ctx = {
   setInterval: setInterval,
   clearInterval: clearInterval,
   URL: URL,
-  Promise: Promise
+  Promise: Promise,
+  __MANIFEST: JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8')),
+  __HAS_BOOT: fs.existsSync(path.join(__dirname, '..', 'content', 'boot.js')),
+  __HAS_SIDEPANEL: fs.existsSync(path.join(__dirname, '..', 'sidepanel', 'sidepanel.html')) && fs.existsSync(path.join(__dirname, '..', 'sidepanel', 'sidepanel.js'))
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
